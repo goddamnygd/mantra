@@ -56,8 +56,7 @@ class alertStock extends Notification
             'type' => $this->type,
             'name' => $this->inventory->name,
             'sku' => $this->inventory->sku,
-            'quantity' => $this->inventory->quantity,
-            'message' => $isOutStock ? "{$this->inventory->name} ({$this->inventory->sku}) is out of stock."
-                : "{$this->inventory->name} ({$this->inventory->sku}) is low on stock: {$this->inventory->quantity} left.",
+            'quantity' => $this->inventory->quantity,];
+            //'message' => $isOutStock ? "{$this->inventory->name} ({$this->inventory->sku}) is out of stock.": "{$this->inventory->name} ({$this->inventory->sku}) is low on stock: {$this->inventory->quantity} left.",
     }
 }
