@@ -2,6 +2,12 @@
 
 namespace App\Providers;
 
+use Illuminate\Auth\Events\Failed;
+use Illuminate\Auth\Events\Login;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
+use Laravel\Fortify\Fortify;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -24,6 +30,57 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+        // Record failed login attempts.
+        Event::listen(Failed::class, function (Failed $event): void {
+            $request = request();
+
+            // Only track failed submissions to POST /login.
+            if (
+                ! $request->isMethod('post') ||
+                ! $request->is('login')
+            ) {
+                return;
+            }
+
+            $username = Str::lower(
+                (string) $request->input(Fortify::username(), '')
+            );
+
+            $baseKey = $username . '|' . $request->ip();
+
+            $attemptKey = 'failed-login-attempts:' . $baseKey;
+            $lockoutKey = 'failed-login-lockout:' . $baseKey;
+
+            // Count failures during a 5-minute window.
+            RateLimiter::hit($attemptKey, 300);
+
+            // Lock the user/IP combination after 3 failures.
+            if (RateLimiter::attempts($attemptKey) >= 3) {
+                RateLimiter::clear($attemptKey);
+                RateLimiter::hit($lockoutKey, 300);
+            }
+        });
+
+        // Clear the failed-attempt counter after successful login.
+        Event::listen(Login::class, function (Login $event): void {
+            $request = request();
+
+            if (
+                ! $request->isMethod('post') ||
+                ! $request->is('login')
+            ) {
+                return;
+            }
+
+            $username = Str::lower(
+                (string) $request->input(Fortify::username(), '')
+            );
+
+            $attemptKey = 'failed-login-attempts:'
+                . $username . '|' . $request->ip();
+
+            RateLimiter::clear($attemptKey);
+        });
     }
 
     /**

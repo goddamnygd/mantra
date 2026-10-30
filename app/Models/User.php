@@ -60,6 +60,29 @@ class User extends Authenticatable implements PasskeyUser
         return $this->belongsTo(Role::class);
     }
 
+    // Check if the user is an admin.
+    public function isAdmin(): bool
+    {
+        return $this->role?->admin === true
+            && $this->role?->employee !== true;
+    }
+
+// Check if the user is an employee.
+    public function isEmployee(): bool
+    {
+        return $this->role?->employee === true
+            && $this->role?->admin !== true;
+    }
+
+// Check if the user has the required role.
+    public function hasAccessToRole(string $role): bool
+    {
+        return match ($role) {
+            'admin' => $this->isAdmin(),
+            'employee' => $this->isEmployee(),
+            default => false,
+        };
+    }
     /** @return HasMany<Inventory, $this> */
     public function inventories(): HasMany
     {
