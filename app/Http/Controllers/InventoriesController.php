@@ -6,75 +6,32 @@ use App\Models\Product;
 use App\Models\Supplier;
 use App\Models\Inventory;
 use App\Http\Requests\InventoriesRequest;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\View\View;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class InventoriesController extends Controller
 {
-    //
-    public function index(Request $request){
-        $inventories = Inventory::with(['product_id:name', 'category:id,name'])
-            ->when($request->search, function ($query, $search){
-            $query->where(function ($q) use($search){
-               $q->where('name', 'like', "%{$search}%")
-                   ->orWhere('sku', 'like', "%{$search}%");
-            });
-        })->latest('date_added')
-            ->paginate(15)
-            ->withQueryString();
-
-        return Inertia::render('',[
-            'inventories' => $inventories,
-            'filters' => $request->only('search')
-            ]);
-    }
-
-    public function create(): Response
+    //creating the controller here for the inventories with queries
+    //displaying all the tables for the inventories
+    public function index(): Response
     {
-        return Inertia::render('', [
-            'products' => Product::orderby('name')->get(['id','name']),
-            'suppliers' => Supplier::orderby('name')->get(['id', 'name']),
-            'categories' => Category::orderby('name')->get(['id', 'name'])
-        ]);
+
     }
 
-    public function store(InventoriesRequest $request): RedirectResponse
+    public function reorderList(){
+
+    }
+
+    public function store()
     {
-        $data = $request->validate();
-
-        if ($request->hasFile('image')){
-            $data['image_path'] = $request->file('image')->store('inventories', 'public');
-        }
-        unset($data['image'], $data['remove_image']);
-        $data['added_by'] = $request->user()->id;
-        $data['date_added'] = \Symfony\Component\Clock\now();
-
-        Inventory::create($data);
-
-        return redirect()->route('inventories.index')->with('success', 'Inventory has been added');
-    }
-
-    public function update(){
 
     }
 
-    public function archive(): Response
-    {
-        $inventories = Inventory::onlyTrashed()
-            ->with([''])
-            ->latest('')
-            ->paginate(15);
+    
 
-        return Inertia::render('inventories.index', [
-           'inventories' => $inventories
-        ]);
-    }
-
-    public function restoreItem(int $id): RedirectResponse
-    {
-        Inventory::onlyTrashed()->findorFail($id)->restore();
-        return back()->with('success', 'item restored');
-    }
 }

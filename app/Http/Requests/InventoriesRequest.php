@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use Hoa\File\File;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -33,7 +34,7 @@ class InventoriesRequest extends FormRequest
             'quantity' => ['required', 'integer', 'min:0'],
             'reorder_level' => ['required', 'integer', 'min:0'],
             'description' => ['nullable', 'string'],
-            'image' => ['nullable', 'image', 'max:2048'],
+            'image' => ['nullable', File::image()->max(10 * 1024)->dimension],
         ];
     }
 }

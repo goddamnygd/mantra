@@ -15,6 +15,7 @@ class SessionTimeout
      * @param  Closure(Request): (Response)  $next
      */
     private const IDLE_TIMEOUT_SECONDS = 180;
+    private const SESSION_KEY = 'last_activity_at';
 
     public function handle(Request $request, Closure $next): Response
     {
@@ -32,9 +33,9 @@ class SessionTimeout
                     ->withErrors(
                         ['session' => 'Your session expired due to inactivity' . 'Please log in again.']);
             }
-            $request->session()->put(
-                'is_active', now()->timestamp
-            );
+            if (! $request->routeIs('session')) {
+                $request->session()->put(self::SESSION_KEY, now()->timestamp);
+            }
         }
         return $next($request);
     }
