@@ -1,4 +1,4 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import {
     ArrowDownRight,
     ArrowRight,
@@ -11,18 +11,66 @@ import {
     TrendingUp,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-    dashboardSummary,
-    recentReceipts,
-    stockAlerts,
-} from '@/data/pos-dashboard';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 import { dashboard } from '@/routes';
 import { index as inventory } from '@/routes/inventory';
 import { index as sales } from '@/routes/sales';
+
+type DayPoint = { date: string; label: string; revenue: number };
+
+type Summary = {
+    current: DayPoint[];
+    previous: DayPoint[];
+    revenue: number;
+    growth: number;
+    transactions: number;
+    averageSale: number;
+    profit: number;
+    payments: { name: string; count: number; color: string }[];
+    categories: { name: string; revenue: number }[];
+    products: {
+        sku: string;
+        name: string;
+        quantity: number;
+        revenue: number;
+    }[];
+};
+
+type Props = {
+    filters: {
+        from: string;
+        to: string;
+        days: number;
+        preset: '7' | '30' | 'custom';
+        maxDate: string;
+    };
+    summary: Summary;
+    recentReceipts: {
+        id: string;
+        time: string;
+        payment: string;
+        items: number;
+        amount: number;
+    }[];
+    stockAlerts: {
+        sku: string;
+        name: string;
+        stock: number;
+        reorder: number;
+    }[];
+    inventory: {
+        totalValue: number;
+        totalUnits: number;
+        outOfStock: number;
+        lowStock: number;
+    };
+    purchaseOrders: { count: number; amount: number };
+};
 
 const money = (value: number) =>
     new Intl.NumberFormat('en-PH', {
@@ -32,6 +80,13 @@ const money = (value: number) =>
     }).format(value);
 const number = (value: number) => new Intl.NumberFormat('en-PH').format(value);
 const chartColors = ['#6366f1', '#14b8a6', '#f59e0b'];
+
+const formatDate = (iso: string) =>
+    new Date(`${iso}T00:00:00`).toLocaleDateString('en-PH', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+    });
 
 function Panel({
     title,
@@ -67,19 +122,17 @@ function Panel({
     );
 }
 
-function RevenueChart({
-    current,
-    previous,
-}: Pick<ReturnType<typeof dashboardSummary>, 'current' | 'previous'>) {
+function RevenueChart({ current, previous }: Pick<Summary, 'current' | 'previous'>) {
     const [selected, setSelected] = useState<number | null>(null);
     const max =
-        Math.ceil(
+        (Math.ceil(
             Math.max(
                 ...current.map((day) => day.revenue),
                 ...previous.map((day) => day.revenue),
             ) / 5000,
-        ) * 5000;
-    const x = (index: number) => 52 + (index / (current.length - 1)) * 620;
+        ) || 1) * 5000;
+    const x = (index: number) =>
+        52 + (current.length > 1 ? index / (current.length - 1) : 0.5) * 620;
     const y = (value: number) => 206 - (value / max) * 174;
     const line = (values: typeof current) =>
         values
@@ -220,10 +273,38 @@ function RevenueChart({
     );
 }
 
-export default function Dashboard() {
-    const [days, setDays] = useState<7 | 30>(7);
-    const summary = dashboardSummary(days);
-    const target = days * 16000;
+export default function Dashboard({
+    filters,
+    summary,
+    recentReceipts,
+    stockAlerts,
+    inventory: stock,
+    purchaseOrders,
+}: Props) {
+    const [from, setFrom] = useState(filters.from);
+    const [to, setTo] = useState(filters.to);
+
+    useEffect(() => {
+        setFrom(filters.from);
+        setTo(filters.to);
+    }, [filters.from, filters.to]);
+
+    const days = filters.days;
+
+    const visit = (params: Record<string, string | number>) =>
+        router.get(dashboard().url, params, {
+            preserveScroll: true,
+            preserveState: true,
+        });
+
+    const applyRange = () => visit({ from, to });
+    const rangeInvalid = !from || !to || from > to;
+
+    // avoid divide-by-zero when a range has no sales
+    const safeRevenue = summary.revenue || 1;
+    const safeTransactions = summary.transactions || 1;
+
+    const target = days * 16000; // TODO: move the target into a settings table
     const targetPercent = Math.min(
         Math.round((summary.revenue / target) * 100),
         100,
@@ -252,8 +333,20 @@ export default function Dashboard() {
         {
             title: 'Gross profit',
             value: money(summary.profit),
-            detail: `${((summary.profit / summary.revenue) * 100).toFixed(1)}% margin · before expenses`,
+            detail: `${summary.revenue > 0 ? ((summary.profit / summary.revenue) * 100).toFixed(1) : '0.0'}% margin · before expenses`,
             icon: TrendingUp,
+        },
+        {
+            title: 'Inventory value',
+            value: money(stock.totalValue),
+            detail: `${number(stock.totalUnits)} units · ${stock.lowStock} low · ${stock.outOfStock} out of stock`,
+            icon: Package,
+        },
+        {
+            title: 'Purchase orders',
+            value: number(purchaseOrders.count),
+            detail: `${money(purchaseOrders.amount)} in the selected period`,
+            icon: Receipt,
         },
     ];
     return (
@@ -266,43 +359,81 @@ export default function Dashboard() {
                             <span className="text-muted-foreground text-xs font-medium tracking-widest uppercase">
                                 Point of sale
                             </span>
-                            <Badge
-                                variant="outline"
-                                className="border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-900 dark:bg-indigo-950 dark:text-indigo-300"
-                            >
-                                Sample data
-                            </Badge>
                         </div>
                         <h1 className="text-2xl font-semibold tracking-tight">
                             Store overview
                         </h1>
                         <p className="text-muted-foreground mt-1 text-sm">
-                            {summary.current[0].label} –{' '}
-                            {summary.current.at(-1)!.label}, 2026 · All amounts
-                            in PHP
+                            {formatDate(filters.from)} –{' '}
+                            {formatDate(filters.to)} · All amounts in PHP
                         </p>
                     </div>
-                    <div
-                        className="bg-card inline-flex gap-1 rounded-lg border p-1"
-                        role="group"
-                        aria-label="Reporting period"
-                    >
-                        {([7, 30] as const).map((period) => (
+                    <div className="flex flex-wrap items-end gap-3">
+                        <div
+                            className="bg-card inline-flex gap-1 rounded-lg border p-1"
+                            role="group"
+                            aria-label="Reporting period"
+                        >
+                            {(['7', '30'] as const).map((period) => (
+                                <Button
+                                    key={period}
+                                    variant={
+                                        filters.preset === period
+                                            ? 'secondary'
+                                            : 'ghost'
+                                    }
+                                    size="sm"
+                                    aria-pressed={filters.preset === period}
+                                    onClick={() => visit({ days: period })}
+                                >
+                                    Last {period} days
+                                </Button>
+                            ))}
+                        </div>
+                        <div className="flex items-end gap-2">
+                            <div className="grid gap-1">
+                                <Label htmlFor="from" className="text-xs">
+                                    From
+                                </Label>
+                                <Input
+                                    id="from"
+                                    type="date"
+                                    value={from}
+                                    max={to || filters.maxDate}
+                                    onChange={(e) => setFrom(e.target.value)}
+                                    className="h-8 w-auto"
+                                />
+                            </div>
+                            <div className="grid gap-1">
+                                <Label htmlFor="to" className="text-xs">
+                                    To
+                                </Label>
+                                <Input
+                                    id="to"
+                                    type="date"
+                                    value={to}
+                                    min={from}
+                                    max={filters.maxDate}
+                                    onChange={(e) => setTo(e.target.value)}
+                                    className="h-8 w-auto"
+                                />
+                            </div>
                             <Button
-                                key={period}
-                                variant={
-                                    days === period ? 'secondary' : 'ghost'
-                                }
                                 size="sm"
-                                aria-pressed={days === period}
-                                onClick={() => setDays(period)}
+                                variant={
+                                    filters.preset === 'custom'
+                                        ? 'secondary'
+                                        : 'default'
+                                }
+                                disabled={rangeInvalid}
+                                onClick={applyRange}
                             >
-                                Last {period} days
+                                Apply
                             </Button>
-                        ))}
+                        </div>
                     </div>
                 </div>
-                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                     {metrics.map((metric) => (
                         <section
                             key={metric.title}
@@ -346,14 +477,14 @@ export default function Dashboard() {
                         action={<Badge variant="secondary">Revenue</Badge>}
                     >
                         <RevenueChart
-                            key={days}
+                            key={`${filters.from}-${filters.to}`}
                             current={summary.current}
                             previous={summary.previous}
                         />
                     </Panel>
                     <Panel
                         title="Payment methods"
-                        description="Share of completed sample transactions"
+                        description="Share of transactions in the selected period"
                     >
                         <div className="relative mx-auto size-44">
                             <svg
@@ -369,7 +500,7 @@ export default function Dashboard() {
                             >
                                 {summary.payments.map((payment) => {
                                     const percent =
-                                        (payment.count / summary.transactions) *
+                                        (payment.count / safeTransactions) *
                                         100;
                                     const offset = paymentOffset;
                                     paymentOffset += percent;
@@ -422,7 +553,7 @@ export default function Dashboard() {
                                     <span className="w-12 text-right font-medium tabular-nums">
                                         {(
                                             (payment.count /
-                                                summary.transactions) *
+                                                safeTransactions) *
                                             100
                                         ).toFixed(1)}
                                         %
@@ -451,8 +582,7 @@ export default function Dashboard() {
                                         role="meter"
                                         aria-label={`${category.name} share of sales`}
                                         aria-valuenow={Math.round(
-                                            (category.revenue /
-                                                summary.revenue) *
+                                            (category.revenue / safeRevenue) *
                                                 100,
                                         )}
                                         aria-valuemin={0}
@@ -461,7 +591,7 @@ export default function Dashboard() {
                                         <div
                                             className="h-full rounded-full"
                                             style={{
-                                                width: `${(category.revenue / summary.revenue) * 100}%`,
+                                                width: `${(category.revenue / safeRevenue) * 100}%`,
                                                 backgroundColor:
                                                     chartColors[index],
                                             }}
@@ -469,8 +599,7 @@ export default function Dashboard() {
                                     </div>
                                     <p className="text-muted-foreground mt-1 text-right text-xs">
                                         {(
-                                            (category.revenue /
-                                                summary.revenue) *
+                                            (category.revenue / safeRevenue) *
                                             100
                                         ).toFixed(1)}
                                         % of sales
@@ -512,7 +641,7 @@ export default function Dashboard() {
                     </Panel>
                     <Panel
                         title="Sales target"
-                        description={`Sample target for ${days} days`}
+                        description={`Target for ${days} days`}
                         className="lg:col-span-2 xl:col-span-1"
                     >
                         <div className="flex items-end justify-between">
@@ -544,15 +673,15 @@ export default function Dashboard() {
                         </div>
                         <p className="text-muted-foreground mt-6 text-sm">
                             {summary.revenue >= target
-                                ? 'Sample target achieved for this period.'
-                                : `${money(target - summary.revenue)} remaining to reach the sample target.`}
+                                ? 'Target achieved for this period.'
+                                : `${money(target - summary.revenue)} remaining to reach the target.`}
                         </p>
                     </Panel>
                 </div>
                 <div className="grid gap-5 xl:grid-cols-3">
                     <Panel
                         title="Recent sales"
-                        description="Latest sample receipts · Oct 16, 2026"
+                        description={`Latest receipts up to ${formatDate(filters.to)}`}
                         className="xl:col-span-2"
                         action={
                             <Button variant="ghost" size="sm" asChild>
@@ -566,7 +695,7 @@ export default function Dashboard() {
                         <div className="overflow-x-auto">
                             <table className="w-full text-left text-sm">
                                 <caption className="sr-only">
-                                    Four most recent sample sales receipts
+                                    Four most recent sales receipts
                                 </caption>
                                 <thead className="text-muted-foreground border-b text-xs">
                                     <tr>
@@ -618,7 +747,7 @@ export default function Dashboard() {
                     </Panel>
                     <Panel
                         title="Stock needs attention"
-                        description="Sample stock snapshot · Oct 16, 2026"
+                        description="Current stock snapshot"
                         action={
                             <CircleAlert className="size-4 text-amber-500" />
                         }
@@ -667,10 +796,6 @@ export default function Dashboard() {
                         </Button>
                     </Panel>
                 </div>
-                <p className="text-muted-foreground text-xs">
-                    Demo dashboard · All figures are illustrative. No live sales
-                    or inventory data is shown.
-                </p>
             </div>
         </>
     );

@@ -4,13 +4,13 @@ use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use App\Http\Controllers\SessionController;
 use App\Http\Controllers\InventoriesController;
-
+use App\Http\Controllers\dashboardController;
 Route::inertia('/', 'welcome')->name('home');
 // Authenticated users with an active session.
 Route::middleware(['auth', 'idle.timeout'])->group(function () {
 
     // Dashboard: admin and employee.
-    Route::inertia('dashboard', 'dashboard')
+    Route::get('dashboard', [dashboardController::class, 'index'])
         ->middleware(['verified', 'role:admin,employee'])
         ->name('dashboard');
 

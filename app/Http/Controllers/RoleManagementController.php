@@ -15,4 +15,10 @@ class RoleManagementController extends Controller
             'roles' => Role::all()
         ]);
     }
+
+    public function permissions(){
+
+    }
+
+
 }

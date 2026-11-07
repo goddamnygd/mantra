@@ -8,7 +8,6 @@ export default function reports(){
         />
     );
 }
-
 reports.layout = {
     breadcumbs: [{title: 'Reports', href: index()}]
 };

@@ -4,6 +4,7 @@ namespace App\Observers;
 
 use App\Models\Inventory;
 
+
 class InventoryObserver
 {
     /**
@@ -24,7 +25,17 @@ class InventoryObserver
         if (!$inventory->wasChanged(['quantity', 'reorder_level'])){
             return;
         }
-        $this->check($inventory, (int) $inventory->getOriginal('quantity'));
+
+        $before = Inventory::statusFor(
+            (int) $inventory->getOriginal('quantity'),
+            (int) $inventory->getOriginal('reorder_level'),
+        );
+
+        $after = $inventory->stock_status;
+
+        if ($before !== $after && $after !== Inventory::STATUS_IN){
+            $this->alerts->notify($inventory, $after);
+        }
     }
 
     /**
