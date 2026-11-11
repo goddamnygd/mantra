@@ -14,7 +14,7 @@ return new class extends Migration
         Schema::create('carts_items', function (Blueprint $table) {
             $table->id();
             $table->foreignId('cart_id');
-            $table->foreignId('product_id');
+            $table->unsignedBigInteger('product_id');
             $table->string('sku')->nullable();
             $table->unsignedBigInteger('quantity');
             $table->decimal('unit_price', 10, 2);
@@ -22,7 +22,7 @@ return new class extends Migration
             $table->timestamps();
 
             $table->foreign('cart_id')->references('id')->on('carts')->cascadeOnDelete();
-            $table->foreign('product_id')->references('id')->on('inventory');
+            $table->foreign('product_id')->references('id')->on('inventories');
 
         });
     }

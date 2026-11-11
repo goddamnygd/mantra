@@ -13,14 +13,13 @@ return new class extends Migration
     {
         Schema::create('carts_payments', function (Blueprint $table) {
             $table->id();
-            $table->increments('cart_id');
-            $table->unsignedBigInteger('payment_method_id');
+            $table->foreignId('cart_id')->constrained('carts')->cascadeOnDelete();
+            $table->foreignId('payment_method_id')->constrained('payment_methods');
             $table->decimal('amount', 10, 2);
             $table->dateTime('paid_at')->useCurrent();
             $table->timestamps();
 
-            $table->foreign('cart_id')->references('id')->on('carts')->cascadeOnDelete();
-            $table->foreign('payment_method_id')->references('id')->on('payment_method');
+
         });
     }
 
