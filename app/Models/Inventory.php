@@ -2,11 +2,19 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Query\Builder;
+use phpDocumentor\Reflection\Types\Self_;
 
 class Inventory extends Model
 {
+
+    public const STATUS_IN = 'in_stock';
+    public const STATUS_LOW = 'low_stock';
+    public const STATUS_OUT = 'out_of_stock';
+
     protected $fillable = [
         'product_id',
         'supplier_id',
@@ -32,6 +40,32 @@ class Inventory extends Model
         ];
     }
 
+    protected $appends = ['stock_status'];
+
+    protected static function statusFor(int $quantity, int $reorderLevel): string
+    {
+        return match (true){
+            $quantity  <= 0 => self::STATUS_OUT,
+            $quantity <= $reorderLevel => self::STATUS_LOW,
+            default => self::STATUS_IN
+        };
+    }
+
+
+    protected function stockStatus(): Attribute
+    {
+        return Attribute::get(fn() => self::statusFor((int) $this->quantity, (int) $this->reorder_level));
+    }
+
+    public function scopeStockStatus(Builder $query, string $status): Builder
+    {
+        return match ($status){
+            self::STATUS_OUT => $query->where('quantity', '<=', 0),
+            self::STATUS_LOW => $query->where('quantity', '<=', 'reorder_level'),
+            default => $query->whereColumn('quantity', '>', 'reorder_level')
+        };
+    }
+
     /** @return BelongsTo<Product, $this> */
     public function product(): BelongsTo
     {
@@ -55,4 +89,6 @@ class Inventory extends Model
     {
         return $this->belongsTo(User::class, 'added_by');
     }
+
+
 }

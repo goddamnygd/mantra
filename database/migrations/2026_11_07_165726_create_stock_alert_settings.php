@@ -11,8 +11,12 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('hold_carts', function (Blueprint $table) {
+        Schema::create('stock_alert_settings', function (Blueprint $table) {
             $table->id();
+            $table->foreignId('user_id')->unique()->constrained()->cascadeOnUpdate();
+            $table->boolean('low_stock_enable')->default(true);
+            $table->boolean('out_of_stock_enable')->default(true);
+            $table->unsignedInteger('default_reorder_level')->default(10);
             $table->timestamps();
         });
     }
@@ -22,6 +26,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('hold_carts');
+        Schema::dropIfExists('stock_alert_settings');
     }
 };

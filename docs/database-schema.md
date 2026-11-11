@@ -8,20 +8,20 @@ No SQL data import or database migration has been performed.
 
 ## Tables and models
 
-| SQL table | Laravel table | Model |
-| --- | --- | --- |
-| audit_log | audit_logs | AuditLog |
-| categories | categories | Category |
-| inventory | inventories | Inventory |
+| SQL table       | Laravel table   | Model         |
+| --------------- | --------------- | ------------- |
+| audit_log       | audit_logs      | AuditLog      |
+| categories      | categories      | Category      |
+| inventory       | inventories     | Inventory     |
 | payment_methods | payment_methods | PaymentMethod |
-| product | products | Product |
-| purchase_item | purchase_items | PurchaseItem |
-| purchases | purchases | Purchase |
-| roles | roles | Role |
-| sales | sales | Sale |
-| supplier | suppliers | Supplier |
-| transcations | transactions | Transaction |
-| user | users | User |
+| product         | products        | Product       |
+| purchase_item   | purchase_items  | PurchaseItem  |
+| purchases       | purchases       | Purchase      |
+| roles           | roles           | Role          |
+| sales           | sales           | Sale          |
+| supplier        | suppliers       | Supplier      |
+| transcations    | transactions    | Transaction   |
+| user            | users           | User          |
 
 Every domain table uses an auto-incrementing unsigned bigint `id` primary key and
 standard `created_at`/`updated_at` timestamps. Source-specific IDs such as

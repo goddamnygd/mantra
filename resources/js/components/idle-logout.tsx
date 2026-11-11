@@ -23,11 +23,15 @@ export default function IdleLogout() {
 
         // Use Laravel's normal logout endpoint.
         const logout = () => {
-            router.post('/logout', {}, {
-                onFinish: () => {
-                    window.location.replace('/login');
+            router.post(
+                '/logout',
+                {},
+                {
+                    onFinish: () => {
+                        window.location.replace('/login');
+                    },
                 },
-            });
+            );
         };
 
         const resetTimer = () => {
@@ -35,10 +39,7 @@ export default function IdleLogout() {
 
             window.clearTimeout(idleTimer);
 
-            idleTimer = window.setTimeout(
-                logout,
-                IDLE_TIMEOUT_MS
-            );
+            idleTimer = window.setTimeout(logout, IDLE_TIMEOUT_MS);
         };
 
         const events = [
@@ -59,10 +60,7 @@ export default function IdleLogout() {
         // Refresh the server activity timestamp only
         // while the user has recently interacted.
         const heartbeatTimer = window.setInterval(async () => {
-            if (
-                Date.now() - lastActivity.current
-                >= ACTIVE_WINDOW_MS
-            ) {
+            if (Date.now() - lastActivity.current >= ACTIVE_WINDOW_MS) {
                 return;
             }
 
@@ -75,9 +73,7 @@ export default function IdleLogout() {
                     headers: {
                         Accept: 'application/json',
                         'X-Requested-With': 'XMLHttpRequest',
-                        ...(token
-                            ? { 'X-XSRF-TOKEN': token }
-                            : {}),
+                        ...(token ? { 'X-XSRF-TOKEN': token } : {}),
                     },
                 });
 

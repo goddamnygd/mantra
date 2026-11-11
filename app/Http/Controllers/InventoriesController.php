@@ -108,6 +108,51 @@ class InventoriesController extends Controller
     }
 
     /**
+     * Edit an item's details: name, SKU, category, image, supplier, cost, reorder level.
+     * Name / SKU / category are also synced to the linked Product so the two never drift.
+     * Quantity is changed only through restock (or sales / adjustments), never here.
+     */
+    public function update(UpdateInventoryRequest $request, Inventory $inventory): RedirectResponse
+    {
+        $data = $request->validated();
+        $oldImage = $inventory->image_path;
+        $newImage = $request->file('image')?->store('inventory', 'public');
+
+        DB::transaction(function () use ($request, $inventory, $data, $newImage) {
+            $inventory->fill([
+                'name' => $data['name'],
+                'sku' => $data['sku'],
+                'category_id' => $data['category_id'],
+                'supplier_id' => $data['supplier_id'] ?? null,
+                'item_cost' => $data['item_cost'],
+                'reorder_level' => $data['reorder_level'],
+                'description' => $data['description'] ?? null,
+            ]);
+
+            if ($newImage) {
+                $inventory->image_path = $newImage;
+            } elseif ($request->boolean('remove_image')) {
+                $inventory->image_path = null;
+            }
+
+            $inventory->save(); // observer re-checks stock status if reorder_level changed
+
+            $inventory->product?->update([
+                'name' => $data['name'],
+                'sku' => $data['sku'],
+                'category_id' => $data['category_id'],
+            ]);
+        });
+
+        // Delete the old file only after the DB change succeeded.
+        if ($oldImage && $oldImage !== $inventory->image_path) {
+            Storage::disk('public')->delete($oldImage);
+        }
+
+        return back()->with('success', 'Item updated.');
+    }
+
+    /**
      * Add stock to an existing inventory item.
      * Row is locked so two simultaneous restocks/sales can't overwrite each other.
      * Alerts are handled by InventoryObserver whenever quantity changes.
@@ -127,5 +172,11 @@ class InventoriesController extends Controller
         });
 
         return back()->with('success', "Added {$data['quantity']} to {$inventory->name}.");
+    }
+    /*
+     * For the archiving the items for it just incase the user want to reuse the item again
+     */
+    public function archive(){
+        return ;
     }
 }

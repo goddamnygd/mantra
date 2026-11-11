@@ -122,7 +122,10 @@ function Panel({
     );
 }
 
-function RevenueChart({ current, previous }: Pick<Summary, 'current' | 'previous'>) {
+function RevenueChart({
+    current,
+    previous,
+}: Pick<Summary, 'current' | 'previous'>) {
     const [selected, setSelected] = useState<number | null>(null);
     const max =
         (Math.ceil(
@@ -552,8 +555,7 @@ export default function Dashboard({
                                     </span>
                                     <span className="w-12 text-right font-medium tabular-nums">
                                         {(
-                                            (payment.count /
-                                                safeTransactions) *
+                                            (payment.count / safeTransactions) *
                                             100
                                         ).toFixed(1)}
                                         %

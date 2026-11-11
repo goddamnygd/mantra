@@ -14,9 +14,10 @@ class alertStock extends Notification
     /**
      * Create a new notification instance.
      */
-    public function __construct(Public Inventory $inventory, public string $type)
+    public function __construct(Public Inventory $inventory, public string $status, public array $channels)
     {
         //
+        $this->afterCommit();
 
     }
 
@@ -27,7 +28,7 @@ class alertStock extends Notification
      */
     public function via(object $notifiable): array
     {
-        return ['database', 'mail'];
+        return $this->channels;
     }
 
     /**
@@ -35,12 +36,12 @@ class alertStock extends Notification
      */
     public function toMail(object $notifiable): MailMessage
     {
-        $isOutofStock = $this->type === 'out_of_stock';
+
 
         return (new MailMessage)
-            ->subject($isOutofStock ? 'Out of Stock alert' : 'low of stock alert')
-            ->line($this->toArray($notifiable)['message'])
-            ->action('View Inventory', route('',$this->inventory->id));
+            ->subject($this->title())->line($this->body())
+            ->action('View inventory',
+                url('/inventory?search='.urlencode($this->inventory->sku)));
     }
 
     /**
@@ -50,13 +51,31 @@ class alertStock extends Notification
      */
     public function toArray(object $notifiable): array
     {
-        $isOutStock = $this->type === 'out_of_stock';
         return [
-            //
-            'type' => $this->type,
+            'inventory_id' => $this->inventory->id,
             'name' => $this->inventory->name,
             'sku' => $this->inventory->sku,
-            'quantity' => $this->inventory->quantity,];
-            //'message' => $isOutStock ? "{$this->inventory->name} ({$this->inventory->sku}) is out of stock.": "{$this->inventory->name} ({$this->inventory->sku}) is low on stock: {$this->inventory->quantity} left.",
+            'quantity' => $this->inventory->quantity,
+            'reorder_level' => $this->inventory->reorder_level,
+            'status' => $this->status,
+            'title' => $this->title(),
+            'message' => $this->body(),
+        ];
+    }
+
+    private function title(): string
+    {
+        return $this->status === Inventory::STATUS_OUT
+            ? "Out of stock: {$this->inventory->name}"
+            : "Low stock: {$this->inventory->name}";
+    }
+
+    private function body(): string
+    {
+        return $this->status === Inventory::STATUS_OUT
+            ? "{$this->inventory->name} ({$this->inventory->sku}) is out of stock."
+            : "{$this->inventory->name} ({$this->inventory->sku})
+            has {$this->inventory->quantity}
+            left, at or below its reorder level of {$this->inventory->reorder_level}.";
     }
 }

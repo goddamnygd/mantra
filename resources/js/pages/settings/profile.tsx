@@ -25,8 +25,7 @@ export default function Profile({
 }) {
     const { auth } = usePage<PageProps>().props;
     const fileRef = useRef<HTMLInputElement>(null);
-    const [preview, setPreview] = useState<string | null>(
-    );
+    const [preview, setPreview] = useState<string | null>();
 
     const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
@@ -136,7 +135,9 @@ export default function Profile({
                                     <Input
                                         id="first_name"
                                         name="first_name"
-                                        defaultValue={auth.user.first_name ?? ''}
+                                        defaultValue={
+                                            auth.user.first_name ?? ''
+                                        }
                                         required
                                         autoComplete="given-name"
                                         placeholder="First name"
@@ -197,7 +198,8 @@ export default function Profile({
                                             </Link>
                                         </p>
 
-                                        {status === 'verification-link-sent' && (
+                                        {status ===
+                                            'verification-link-sent' && (
                                             <div className="mt-2 text-sm font-medium text-green-600">
                                                 A new verification link has been
                                                 sent to your email address.

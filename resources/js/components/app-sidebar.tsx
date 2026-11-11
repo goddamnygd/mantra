@@ -28,7 +28,7 @@ import { index as logs } from '@/routes/logs';
 import { index as pos } from '@/routes/pos';
 import { index as sales } from '@/routes/sales';
 import { index as settings } from '@/routes/settings';
-import { index as reports} from '@/routes/reports'
+import { index as reports } from '@/routes/reports';
 import type { NavItem } from '@/types';
 
 const mainNavItems: NavItem[] = [
@@ -41,7 +41,7 @@ const mainNavItems: NavItem[] = [
     { title: 'Inventory', href: inventory(), icon: Package },
     { title: 'Logs', href: logs(), icon: ClipboardList },
     { title: 'Sales', href: sales(), icon: Receipt },
-    { title: 'Reports', href: reports()},
+    { title: 'Reports', href: reports() },
     { title: 'Settings', href: settings(), icon: Settings },
     { title: 'Help', href: help(), icon: CircleHelp },
 ];

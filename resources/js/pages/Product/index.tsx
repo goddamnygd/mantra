@@ -1,5 +1,3 @@
-export default function Product(){
-    return (
-        <div>this the product</div>
-    )
+export default function Product() {
+    return <div>this the product</div>;
 }
