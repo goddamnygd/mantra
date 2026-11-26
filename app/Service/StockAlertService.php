@@ -2,20 +2,24 @@
 
 
 namespace App\Service;
-use App\Models\AlertSetting;
+use App\Models\User;
 use App\Models\Inventory;
-use App\Notifications\alertStock;
+use App\Notifications\StockLevelNotification;
+use Illuminate\Notifications\Notification;
 
 class StockAlertService
 {
-    public function notify(Inventory $inventory, string $status): void
+    public function notify(Inventory $inventory, string $prevStatus): void
     {
-        $column = $status === Inventory::STATUS_OUT ? 'out_of_stock_enabled' : 'low_stock_enabled';
+        $current = $inventory->stock_status;
 
-        AlertSetting::query()
-            ->with()
-            ->get()
-            ->each();
+        if ($current === $prevStatus || $current === Inventory::STATUS_IN){
+            return;
+        }
+        Notification::send(User::all(), new StockLevelNotification($inventory, $current));
+    }
 
+    public function notifyIfNeeded($inventory, $previousStatus)
+    {
     }
 }

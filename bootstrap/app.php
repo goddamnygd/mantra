@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use App\Http\Middleware\SessionTimeout;
 use App\Http\Middleware\AttemptsSession;
 use App\Http\Middleware\EnsureUserHasRole;
+use App\Providers\AuditLogServiceProvider;
 
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -31,6 +32,7 @@ return Application::configure(basePath: dirname(__DIR__))
             HandleAppearance::class,
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
+
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

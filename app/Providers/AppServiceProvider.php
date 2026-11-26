@@ -2,6 +2,13 @@
 
 namespace App\Providers;
 
+use App\Filters\SearchFilter;
+use App\Models\Inventory;
+use App\Observers\InventoryObservers;
+use App\Service\AuditLogService;
+use App\Service\Payment\CashPaymentHandler;
+use App\Service\Payment\GenericPaymentHandler;
+use App\Service\Payment\PaymentHandlerResolver;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Support\Facades\Event;
@@ -22,6 +29,16 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         //
+        $this->app->bind(PaymentHandlerResolver::class, fn ($app) => new PaymentHandlerResolver([
+            $app->make(CashPaymentHandler::class),
+            $app->make(GenericPaymentHandler::class),
+        ]));
+
+        $this->app->tag([SearchFilter::class], 'audit-log-filters');
+
+        $this->app->when(AuditLogService::class)
+            ->needs('$filters')
+            ->giveTagged('audit-log-filters');
     }
 
     /**
@@ -81,6 +98,8 @@ class AppServiceProvider extends ServiceProvider
 
             RateLimiter::clear($attemptKey);
         });
+
+        Inventory::observe(InventoryObservers::class);
     }
 
     /**

@@ -14,6 +14,7 @@ class Sale extends Model
         'sub_total',
         'discount',
         'transaction_id',
+        'user_id',
         'stockcode',
         'user_id',
     ];

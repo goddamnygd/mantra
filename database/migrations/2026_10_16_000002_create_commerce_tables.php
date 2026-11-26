@@ -83,6 +83,15 @@ return new class extends Migration
             $table->timestamps();
         });
 
+        Schema::create('refunds', function (Blueprint $table){
+            $table->id();
+            $table->foreignId('transaction_id')->unique()->constrained()->cascadeOnDelete();
+            $table->foreignId('user_id')->constrained();
+            $table->decimal('amount', 12, 2);
+            $table->string('reason');
+            $table->timestamp('refunded_at')->index();
+            $table->timestamps();
+        });
     }
 
     public function down(): void

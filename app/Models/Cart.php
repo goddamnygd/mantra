@@ -28,7 +28,7 @@ class Cart extends Model
         'updated_by'
     ];
 
-    protected $status = [
+    protected $casts = [
         'total_amount' => 'decimal:2',
         'amount_paid' => 'decimal:2',
         'hold_until' => 'datetime'
@@ -61,7 +61,7 @@ class Cart extends Model
         return $this->hasMany(CartPayment::class);
     }
 
-    public function scopeOnholdA(Builder $query): Builder
+    public function scopeOnhold(Builder $query): Builder
     {
         return $query->where('status', self::ON_HOLD);
     }

@@ -5,7 +5,7 @@ namespace App\Http\Requests;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
-class UpdateStockAlertSettingRequest extends FormRequest
+class UpdateCartItemRequest extends FormRequest
 {
     /**
      * Determine if the user is authorized to make this request.
@@ -24,9 +24,7 @@ class UpdateStockAlertSettingRequest extends FormRequest
     {
         return [
             //
-            'low_stock_enabled' => ['required', 'boolean'],
-            'out_of_stock_enabled' => ['required', 'boolean'],
-            'default_reorder_level' => ['required', 'integer', 'min:0', 'max:100000'],
+            'quantity' => ['required', 'integer', 'min:1', 'max:999']
         ];
     }
 }

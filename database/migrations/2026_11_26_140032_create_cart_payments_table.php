@@ -11,15 +11,13 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('carts_payments', function (Blueprint $table) {
+        Schema::create('cart_payments', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('cart_id')->constrained('carts')->cascadeOnDelete();
-            $table->foreignId('payment_method_id')->constrained('payment_methods');
-            $table->decimal('amount', 10, 2);
-            $table->dateTime('paid_at')->useCurrent();
+            $table->foreignId('cart_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('payment_method')->constrained('payment_methods');
+            $table->decimal('amount', 12, 2);
+            $table->timestamp('paid_at')->nullable();
             $table->timestamps();
-
-
         });
     }
 
@@ -28,6 +26,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('carts_payments');
+        Schema::dropIfExists('cart_payments');
     }
 };
