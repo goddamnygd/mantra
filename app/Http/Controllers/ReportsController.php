@@ -10,6 +10,7 @@ use App\Exports\ReportDataBuilder;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class ReportsController extends Controller
 {
@@ -35,7 +36,7 @@ class ReportsController extends Controller
         ]);
     }
 
-    public function export(ReportFilterRequest $request): StreamedResponse
+    public function export(ReportFilterRequest $request): BinaryFileResponse
     {
         return $this->exporter->download(
             $this->builder->build($request->toFilter())

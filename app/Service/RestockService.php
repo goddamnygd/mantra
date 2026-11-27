@@ -4,6 +4,7 @@
 namespace App\Service;
 use App\Models\Inventory;
 use App\Models\Restock;
+use Illuminate\Support\Facades\DB;
 
 
 class RestockService

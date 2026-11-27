@@ -156,14 +156,14 @@ class SummarySheet extends ReportSheet
     {
         $this->section($sheet, 'A14', 'TRENDING ITEMS SUMMARY (TOP 10)');
 
-        $sheet->mergeCells('B15:C15');
         $this->writeRow($sheet, 15, ['Rank', 'Item Name (SKU)', '', 'Units Sold', 'Sales Total']);
+        $sheet->mergeCells('B15:C15');
         $this->headerRow($sheet, 'A15:E15');
         $sheet->getRowDimension(15)->setRowHeight(26);
 
         if ($data->trending === []) {
-            $sheet->mergeCells('A16:E16');
             $sheet->setCellValueExplicit('A16', 'No sales found for the selected filters.', DataType::TYPE_STRING);
+            $sheet->mergeCells('A16:E16');
             $sheet->getStyle('A16')->getFont()->setItalic(true);
             $this->center($sheet, 'A16');
 
@@ -172,8 +172,8 @@ class SummarySheet extends ReportSheet
 
         $row = 16;
         foreach ($data->trending as $item) {
-            $sheet->mergeCells("B{$row}:C{$row}");
             $this->writeRow($sheet, $row, [$item['rank'], $item['label'], '', $item['units'], $item['total']]);
+            $sheet->mergeCells("B{$row}:C{$row}");
             $row++;
         }
         $last = $row - 1;
@@ -188,8 +188,8 @@ class SummarySheet extends ReportSheet
 
         // Subtotal
         $sub = $row;
-        $sheet->mergeCells("B{$sub}:C{$sub}");
         $this->writeRow($sheet, $sub, ['', 'Top '.count($data->trending).' Items Subtotal']);
+        $sheet->mergeCells("B{$sub}:C{$sub}");
         $sheet->setCellValue("D{$sub}", "=SUM(D16:D{$last})");
         $sheet->setCellValue("E{$sub}", "=SUM(E16:E{$last})");
         $this->totalRow($sheet, "A{$sub}:E{$sub}");

@@ -37,6 +37,10 @@ abstract class ReportSheet
     protected function writeRow(Worksheet $sheet, int $row, array $values): void
     {
         foreach (array_values($values) as $i => $value) {
+            if ($value === null || $value === '') {
+                continue; // leave empty and merged cells untouched
+            }
+
             $cell = Coordinate::stringFromColumnIndex($i + 1).$row;
 
             is_string($value)

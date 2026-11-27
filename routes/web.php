@@ -52,7 +52,7 @@ Route::middleware(['auth', 'idle.timeout'])->group(function () {
             Route::post('/{transaction}/refund', [saleController::class, 'refund'])->name('refund');
         });
         //reports page
-        Route::prefix('reports')->name('reports')->group(function (){
+        Route::prefix('reports')->name('reports.')->group(function () {
             Route::get('/', [ReportsController::class, 'index'])->name('index');
             Route::get('/export', [ReportsController::class, 'export'])->name('export');
         });
