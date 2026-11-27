@@ -6,7 +6,7 @@ namespace App\Service\Payment;
 use App\Exceptions\PosException;
 use App\Models\PaymentMethod;
 
-class GenericPaymentHandler
+class GenericPaymentHandler implements PaymentHandler
 {
     public function supports(PaymentMethod $method): bool
     {

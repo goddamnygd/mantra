@@ -8,7 +8,7 @@ use App\Http\Controllers\dashboardController;
 use App\Http\Controllers\POSController;
 use App\Http\Controllers\saleController;
 use App\Http\Controllers\auditLogController;
-
+use App\Http\Controllers\ReportsController;
 
 Route::inertia('/', 'welcome')->name('home');
 
@@ -52,7 +52,10 @@ Route::middleware(['auth', 'idle.timeout'])->group(function () {
             Route::post('/{transaction}/refund', [saleController::class, 'refund'])->name('refund');
         });
         //reports page
-        Route::inertia('reports', 'reports/index')->name('reports.index');
+        Route::prefix('reports')->name('reports')->group(function (){
+            Route::get('/', [ReportsController::class, 'index'])->name('index');
+            Route::get('/export', [ReportsController::class, 'export'])->name('export');
+        });
         //help page
         Route::inertia('help', 'help/index')->name('help.index');
 
