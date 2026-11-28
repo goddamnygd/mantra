@@ -24,8 +24,9 @@ class RestockInventoriesRequest extends FormRequest
     {
         return [
             //
-            'quantity' => ['required', 'integer', 'min:1','max:1000000'],
-            'item_cost' => ['nullable', 'numeric', 'min:0']
+            'quantity'    => ['required', 'integer', 'min:1', 'max:100000'],
+            'supplier_id' => ['nullable', 'integer', 'exists:suppliers,id'],
+            'unit_cost'   => ['nullable', 'numeric', 'min:0'],
         ];
     }
 }

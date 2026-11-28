@@ -141,6 +141,40 @@ function FieldError({ message }: { message?: string }) {
     return message ? <p className="text-xs text-red-600">{message}</p> : null;
 }
 
+function ModeToggle({
+    mode,
+    onChange,
+}: {
+    mode: 'existing' | 'new';
+    onChange: (mode: 'existing' | 'new') => void;
+}) {
+    const btn = (active: boolean) =>
+        `flex-1 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+            active
+                ? 'bg-blue-600 text-white dark:bg-[#0b4fff]'
+                : 'bg-blue-100 text-blue-700 hover:bg-blue-200 dark:bg-[#0b162b] dark:text-slate-300 dark:hover:bg-[#111d35]'
+        }`;
+
+    return (
+        <div className="flex w-52 gap-1">
+            <button
+                type="button"
+                className={btn(mode === 'existing')}
+                onClick={() => onChange('existing')}
+            >
+                Existing
+            </button>
+            <button
+                type="button"
+                className={btn(mode === 'new')}
+                onClick={() => onChange('new')}
+            >
+                New
+            </button>
+        </div>
+    );
+}
+
 /* ------------------------- Restock dialog ------------------------- */
 
 function RestockDialog({
@@ -156,7 +190,6 @@ function RestockDialog({
         quantity: '',
         supplier_id: '',
         unit_cost: '',
-        note: '',
     });
 
     // Reset the form whenever a different item is opened
@@ -165,6 +198,9 @@ function RestockDialog({
         form.clearErrors();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [item?.id]);
+
+    const quantity = Number(form.data.quantity) || 0;
+    const unitCost = Number(form.data.unit_cost || item?.item_cost || 0);
 
     function submit(e: FormEvent) {
         e.preventDefault();
@@ -195,7 +231,7 @@ function RestockDialog({
                         <DialogTitle>Restock {item?.name}</DialogTitle>
                         <DialogDescription>
                             Current stock: {item?.quantity} (reorder level{' '}
-                            {item?.reorder_level})
+                            {item?.reorder_level}). This records a purchase.
                         </DialogDescription>
                     </DialogHeader>
 
@@ -248,15 +284,13 @@ function RestockDialog({
                         <FieldError message={form.errors.unit_cost} />
                     </div>
 
-                    <div className="grid gap-1.5">
-                        <Label htmlFor="note">Note (optional)</Label>
-                        <Input
-                            id="note"
-                            value={form.data.note}
-                            onChange={(e) => form.setData('note', e.target.value)}
-                            className={darkInput}
-                        />
-                        <FieldError message={form.errors.note} />
+                    <div className="flex items-center justify-between rounded-lg bg-muted px-3 py-2 text-sm dark:bg-[#0b162b]">
+                        <span className="text-muted-foreground dark:text-slate-300">
+                            Purchase total
+                        </span>
+                        <span className="font-semibold">
+                            {peso.format(quantity * unitCost)}
+                        </span>
                     </div>
 
                     <DialogFooter>
@@ -274,32 +308,6 @@ function RestockDialog({
                 </form>
             </DialogContent>
         </Dialog>
-    );
-}
-
-function ModeToggle({
-    mode,
-    onChange,
-}: {
-    mode: 'existing' | 'new';
-    onChange: (mode: 'existing' | 'new') => void;
-}) {
-    const btn = (active: boolean) =>
-        `flex-1 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-            active
-                ? 'bg-blue-600 text-white dark:bg-[#0b4fff]'
-                : 'bg-blue-100 text-blue-700 hover:bg-blue-200 dark:bg-[#0b162b] dark:text-slate-300 dark:hover:bg-[#111d35]'
-        }`;
-
-    return (
-        <div className="flex w-52 gap-1">
-            <button type="button" className={btn(mode === 'existing')} onClick={() => onChange('existing')}>
-                Existing
-            </button>
-            <button type="button" className={btn(mode === 'new')} onClick={() => onChange('new')}>
-                New
-            </button>
-        </div>
     );
 }
 
@@ -391,7 +399,9 @@ function AddItemDialog({
                 onClose();
             },
             onError: (errors) =>
-                toast.error(Object.values(errors)[0] ?? 'Could not add item. Check the form.'),
+                toast.error(
+                    Object.values(errors)[0] ?? 'Could not add item. Check the form.',
+                ),
         });
     }
 
@@ -402,8 +412,8 @@ function AddItemDialog({
                     <DialogHeader>
                         <DialogTitle>Add Item</DialogTitle>
                         <DialogDescription>
-                            Creates the product (and category or supplier, if new) and adds it
-                            to inventory with its starting stock.
+                            Creates the product (and category or supplier, if new) and adds
+                            it to inventory with its starting stock.
                         </DialogDescription>
                     </DialogHeader>
 
@@ -444,7 +454,9 @@ function AddItemDialog({
                                     id="category_id"
                                     className={selectClass}
                                     value={form.data.category_id}
-                                    onChange={(e) => form.setData('category_id', e.target.value)}
+                                    onChange={(e) =>
+                                        form.setData('category_id', e.target.value)
+                                    }
                                 >
                                     <option value="">Select category</option>
                                     {categories.map((c) => (
@@ -466,7 +478,10 @@ function AddItemDialog({
                                     className={darkInput}
                                 />
                                 <FieldError
-                                    message={form.errors.new_category_name ?? form.errors.category_id}
+                                    message={
+                                        form.errors.new_category_name ??
+                                        form.errors.category_id
+                                    }
                                 />
                             </div>
                         )}
@@ -485,7 +500,9 @@ function AddItemDialog({
                                     id="new_supplier_id"
                                     className={selectClass}
                                     value={form.data.supplier_id}
-                                    onChange={(e) => form.setData('supplier_id', e.target.value)}
+                                    onChange={(e) =>
+                                        form.setData('supplier_id', e.target.value)
+                                    }
                                 >
                                     <option value="">No supplier</option>
                                     {suppliers.map((s) => (
@@ -569,7 +586,9 @@ function AddItemDialog({
                                 step="0.01"
                                 min={0}
                                 value={form.data.item_cost}
-                                onChange={(e) => form.setData('item_cost', e.target.value)}
+                                onChange={(e) =>
+                                    form.setData('item_cost', e.target.value)
+                                }
                                 className={darkInput}
                             />
                             <FieldError message={form.errors.item_cost} />
@@ -584,7 +603,9 @@ function AddItemDialog({
                                 type="number"
                                 min={0}
                                 value={form.data.quantity}
-                                onChange={(e) => form.setData('quantity', e.target.value)}
+                                onChange={(e) =>
+                                    form.setData('quantity', e.target.value)
+                                }
                                 className={darkInput}
                             />
                             <FieldError message={form.errors.quantity} />
@@ -596,7 +617,9 @@ function AddItemDialog({
                                 type="number"
                                 min={0}
                                 value={form.data.reorder_level}
-                                onChange={(e) => form.setData('reorder_level', e.target.value)}
+                                onChange={(e) =>
+                                    form.setData('reorder_level', e.target.value)
+                                }
                                 className={darkInput}
                             />
                             <FieldError message={form.errors.reorder_level} />
@@ -607,7 +630,9 @@ function AddItemDialog({
                                 id="stockcode"
                                 placeholder="Optional"
                                 value={form.data.stockcode}
-                                onChange={(e) => form.setData('stockcode', e.target.value)}
+                                onChange={(e) =>
+                                    form.setData('stockcode', e.target.value)
+                                }
                                 className={darkInput}
                             />
                             <FieldError message={form.errors.stockcode} />
@@ -619,7 +644,9 @@ function AddItemDialog({
                         <Input
                             id="description"
                             value={form.data.description}
-                            onChange={(e) => form.setData('description', e.target.value)}
+                            onChange={(e) =>
+                                form.setData('description', e.target.value)
+                            }
                             className={darkInput}
                         />
                         <FieldError message={form.errors.description} />
@@ -631,7 +658,9 @@ function AddItemDialog({
                             id="image"
                             type="file"
                             accept="image/*"
-                            onChange={(e) => form.setData('image', e.target.files?.[0] ?? null)}
+                            onChange={(e) =>
+                                form.setData('image', e.target.files?.[0] ?? null)
+                            }
                             className={darkInput}
                         />
                         <FieldError message={form.errors.image} />
@@ -641,7 +670,11 @@ function AddItemDialog({
                         <Button type="button" variant="outline" onClick={onClose}>
                             Cancel
                         </Button>
-                        <Button type="submit" className={primaryBtn} disabled={form.processing}>
+                        <Button
+                            type="submit"
+                            className={primaryBtn}
+                            disabled={form.processing}
+                        >
                             {form.processing ? 'Saving...' : 'Add Item'}
                         </Button>
                     </DialogFooter>

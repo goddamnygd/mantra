@@ -8,6 +8,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Purchase extends Model
 {
+
+    public const STATUS_RECEIVED = 'received';
+
     protected $fillable = [
         'supplier_id',
         'user_id',
