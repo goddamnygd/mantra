@@ -3,7 +3,6 @@ import { CreditCard, MinusCircle, PlusCircle, ShoppingCart, Trash2, User } from 
 import { useEffect, useMemo, useState } from 'react';
 
 // Adjust to your layout path.
-import AppLayout from '@/layouts/app-layout';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -207,10 +206,10 @@ export default function PosIndex() {
     /* ---------- render ---------- */
 
     return (
-        <AppLayout>
+        <>
             <Head title="POS" />
 
-            <div className="grid min-h-[calc(100vh-4rem)] grid-cols-1 lg:grid-cols-[1fr_360px]">
+            <div className="grid min-h-[calc(100vh-8.125rem)] grid-cols-1 lg:grid-cols-[1fr_360px]">
                 {/* ============ Products ============ */}
                 <main className="space-y-6 overflow-y-auto bg-muted/30 p-6">
                     <div>
@@ -533,6 +532,6 @@ export default function PosIndex() {
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
-        </AppLayout>
+        </>
     );
 }

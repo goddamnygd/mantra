@@ -12,6 +12,7 @@ use App\Http\Controllers\ReportsController;
 
 Route::inertia('/', 'welcome')->name('home');
 
+//session 3mins
 Route::middleware(['auth', 'idle.timeout'])->group(function () {
 
     //Dashboard Page

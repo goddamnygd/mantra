@@ -1,705 +1,149 @@
-import { Head, Link, router, useForm } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import {
-    Boxes,
+    Bell,
+    ChevronDown,
+    Info,
     Package,
     Plus,
     Search,
     TrendingDown,
     Truck,
-    Wallet,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
-import type { FormEvent, ReactNode } from 'react';
-import { toast } from 'sonner';
-
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
+import { AddItemModal } from '@/components/inventory/add-item-modal';
+import { ItemDetailsModal } from '@/components/inventory/item-details-modal';
+import { RestockModal } from '@/components/inventory/restock-modal';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { index, restock, store } from '@/routes/inventory';
+import { peso, statusRank, statusStyles } from '@/lib/inventory-utils';
+import { index } from '@/routes/inventory';
+import type { InventoryItem, InventoryPageProps } from '@/types/inventory';
 
-/* ----------------------------- Types ----------------------------- */
+// Sorting types
+type SortKey =
+    | 'sku'
+    | 'name'
+    | 'category'
+    | 'quantity'
+    | 'date_added'
+    | 'status';
+type SortState = { key: SortKey; dir: 'asc' | 'desc' } | null;
 
-type StockStatus = 'in_stock' | 'low_stock' | 'out_of_stock';
+// Value of an item used for sorting by a column
+function sortValue(item: InventoryItem, key: SortKey): string | number {
+    switch (key) {
+        case 'quantity':
+            return item.quantity;
+        case 'status':
+            return statusRank[item.stock_status];
+        case 'date_added': {
+            const time = Date.parse(item.date_added ?? '');
 
-type InventoryItem = {
-    id: number;
-    sku: string;
-    name: string;
-    category: string | null;
-    supplier: string | null;
-    image_path: string | null;
-    quantity: number;
-    reorder_level: number;
-    item_cost: string;
-    date_added: string | null;
-    stock_status: StockStatus;
-};
-
-type Option = { id: number; name: string };
-
-type PageLink = { url: string | null; label: string; active: boolean };
-
-type Props = {
-    inventories: {
-        data: InventoryItem[];
-        meta: {
-            links: PageLink[];
-            total: number;
-            from: number | null;
-            to: number | null;
-        };
-    };
-    summary: {
-        total_value: number;
-        total_supplies: number;
-        low_stock: number;
-    };
-    filters: { search?: string; category_id?: string; status?: string };
-    categories: Option[];
-    suppliers: Option[];
-};
-
-/* ---------------------------- Helpers ---------------------------- */
-
-const peso = new Intl.NumberFormat('en-PH', {
-    style: 'currency',
-    currency: 'PHP',
-    maximumFractionDigits: 2,
-});
-
-const STATUS: Record<StockStatus, { label: string; className: string }> = {
-    in_stock: {
-        label: 'In Stock',
-        className: 'bg-blue-100 text-blue-700 dark:bg-[#0b4fff] dark:text-white',
-    },
-    low_stock: {
-        label: 'Low Stock',
-        className:
-            'bg-yellow-100 text-yellow-800 dark:bg-yellow-500 dark:text-black',
-    },
-    out_of_stock: {
-        label: 'Out of Stock',
-        className: 'bg-red-100 text-red-700 dark:bg-red-600 dark:text-white',
-    },
-};
-
-const selectClass =
-    'h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:border-transparent dark:bg-[#0b162b]';
-
-const primaryBtn =
-    'bg-blue-600 text-white hover:bg-blue-700 dark:bg-[#0b4fff] dark:hover:bg-[#2f6bff]';
-
-const darkInput = 'dark:border-transparent dark:bg-[#0b162b]';
-
-/* ------------------------- Small components ------------------------- */
-
-function StatusBadge({ status }: { status: StockStatus }) {
-    const { label, className } = STATUS[status];
-
-    return (
-        <span
-            className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium whitespace-nowrap ${className}`}
-        >
-            {label}
-        </span>
-    );
+            return Number.isNaN(time) ? 0 : time;
+        }
+        default:
+            return item[key] ?? '';
+    }
 }
 
-function SummaryCard({
+// Summary card (icon, label, value, caption)
+function StatCard({
     icon,
+    tileClassName,
     label,
     value,
+    caption,
+    captionClassName = 'text-blue-600 dark:text-[#2f6bff]',
 }: {
     icon: ReactNode;
+    tileClassName: string;
     label: string;
     value: string;
+    caption: string;
+    captionClassName?: string;
 }) {
     return (
-        <div className="flex items-center justify-between rounded-xl border border-border bg-card p-4 text-card-foreground shadow-sm dark:border-white/5 dark:bg-[#111d35]">
-            <div>
-                <p className="text-xs text-muted-foreground dark:text-slate-300">
-                    {label}
-                </p>
-                <p className="mt-1 text-2xl font-extrabold">{value}</p>
-            </div>
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-100 text-blue-700 dark:bg-[#0b4fff] dark:text-white">
+        <div className="rounded-xl border border-border bg-card p-5 text-card-foreground shadow-sm dark:border-white/5 dark:bg-[#111d35]">
+            <div
+                className={`mb-4 flex h-10 w-10 items-center justify-center rounded-lg ${tileClassName}`}
+            >
                 {icon}
             </div>
+            <p className="text-sm text-muted-foreground dark:text-slate-300">
+                {label}
+            </p>
+            <p className="mt-1 text-3xl font-extrabold tracking-tight">
+                {value}
+            </p>
+            <p className={`mt-2 text-xs font-semibold ${captionClassName}`}>
+                {caption}
+            </p>
         </div>
     );
 }
 
-function FieldError({ message }: { message?: string }) {
-    return message ? <p className="text-xs text-red-600">{message}</p> : null;
-}
-
-function ModeToggle({
-    mode,
-    onChange,
+// Table header cell that sorts when clicked
+function SortableTh({
+    label,
+    sortKey,
+    sort,
+    onSort,
 }: {
-    mode: 'existing' | 'new';
-    onChange: (mode: 'existing' | 'new') => void;
+    label: string;
+    sortKey: SortKey;
+    sort: SortState;
+    onSort: (key: SortKey) => void;
 }) {
-    const btn = (active: boolean) =>
-        `flex-1 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-            active
-                ? 'bg-blue-600 text-white dark:bg-[#0b4fff]'
-                : 'bg-blue-100 text-blue-700 hover:bg-blue-200 dark:bg-[#0b162b] dark:text-slate-300 dark:hover:bg-[#111d35]'
-        }`;
+    const descending = sort?.key === sortKey && sort.dir === 'desc';
 
     return (
-        <div className="flex w-52 gap-1">
+        <th className="px-3 py-3">
             <button
                 type="button"
-                className={btn(mode === 'existing')}
-                onClick={() => onChange('existing')}
+                onClick={() => onSort(sortKey)}
+                className="inline-flex items-center gap-1 uppercase"
             >
-                Existing
+                {label}
+                <ChevronDown
+                    className={`h-3.5 w-3.5 transition-transform ${descending ? 'rotate-180' : ''}`}
+                />
             </button>
-            <button
-                type="button"
-                className={btn(mode === 'new')}
-                onClick={() => onChange('new')}
-            >
-                New
-            </button>
-        </div>
+        </th>
     );
 }
 
-/* ------------------------- Restock dialog ------------------------- */
+const selectClass =
+    'h-9 rounded-full border border-input bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:border-transparent dark:bg-[#0b162b]';
 
-function RestockDialog({
-    item,
-    suppliers,
-    onClose,
-}: {
-    item: InventoryItem | null;
-    suppliers: Option[];
-    onClose: () => void;
-}) {
-    const form = useForm({
-        quantity: '',
-        supplier_id: '',
-        unit_cost: '',
-    });
-
-    // Reset the form whenever a different item is opened
-    useEffect(() => {
-        form.reset();
-        form.clearErrors();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [item?.id]);
-
-    const quantity = Number(form.data.quantity) || 0;
-    const unitCost = Number(form.data.unit_cost || item?.item_cost || 0);
-
-    function submit(e: FormEvent) {
-        e.preventDefault();
-
-        if (!item) {
-            return;
-        }
-
-        form.post(restock.url({ inventory: item.id }), {
-            preserveScroll: true,
-            onSuccess: () => {
-                toast.success(`${item.name} restocked successfully.`);
-                form.reset();
-                onClose();
-            },
-            onError: (errors) =>
-                toast.error(
-                    Object.values(errors)[0] ?? 'Could not restock. Check the form.',
-                ),
-        });
-    }
-
-    return (
-        <Dialog open={item !== null} onOpenChange={(open) => !open && onClose()}>
-            <DialogContent className="dark:border-white/5 dark:bg-[#0d1a30]">
-                <form onSubmit={submit} className="grid gap-4">
-                    <DialogHeader>
-                        <DialogTitle>Restock {item?.name}</DialogTitle>
-                        <DialogDescription>
-                            Current stock: {item?.quantity} (reorder level{' '}
-                            {item?.reorder_level}). This records a purchase.
-                        </DialogDescription>
-                    </DialogHeader>
-
-                    <div className="grid gap-1.5">
-                        <Label htmlFor="quantity">Quantity to add</Label>
-                        <Input
-                            id="quantity"
-                            type="number"
-                            min={1}
-                            value={form.data.quantity}
-                            onChange={(e) => form.setData('quantity', e.target.value)}
-                            className={darkInput}
-                            autoFocus
-                        />
-                        <FieldError message={form.errors.quantity} />
-                    </div>
-
-                    <div className="grid gap-1.5">
-                        <Label htmlFor="supplier_id">Supplier</Label>
-                        <select
-                            id="supplier_id"
-                            className={selectClass}
-                            value={form.data.supplier_id}
-                            onChange={(e) => form.setData('supplier_id', e.target.value)}
-                        >
-                            <option value="">
-                                {item?.supplier ?? 'Keep current supplier'}
-                            </option>
-                            {suppliers.map((s) => (
-                                <option key={s.id} value={s.id}>
-                                    {s.name}
-                                </option>
-                            ))}
-                        </select>
-                        <FieldError message={form.errors.supplier_id} />
-                    </div>
-
-                    <div className="grid gap-1.5">
-                        <Label htmlFor="unit_cost">Unit cost (optional)</Label>
-                        <Input
-                            id="unit_cost"
-                            type="number"
-                            step="0.01"
-                            min={0}
-                            placeholder={item?.item_cost}
-                            value={form.data.unit_cost}
-                            onChange={(e) => form.setData('unit_cost', e.target.value)}
-                            className={darkInput}
-                        />
-                        <FieldError message={form.errors.unit_cost} />
-                    </div>
-
-                    <div className="flex items-center justify-between rounded-lg bg-muted px-3 py-2 text-sm dark:bg-[#0b162b]">
-                        <span className="text-muted-foreground dark:text-slate-300">
-                            Purchase total
-                        </span>
-                        <span className="font-semibold">
-                            {peso.format(quantity * unitCost)}
-                        </span>
-                    </div>
-
-                    <DialogFooter>
-                        <Button type="button" variant="outline" onClick={onClose}>
-                            Cancel
-                        </Button>
-                        <Button
-                            type="submit"
-                            className={primaryBtn}
-                            disabled={form.processing || !form.data.quantity}
-                        >
-                            {form.processing ? 'Saving...' : 'Restock'}
-                        </Button>
-                    </DialogFooter>
-                </form>
-            </DialogContent>
-        </Dialog>
-    );
-}
-
-/* ------------------------- Add item dialog ------------------------- */
-
-function AddItemDialog({
-    open,
-    onClose,
-    categories,
-    suppliers,
-}: {
-    open: boolean;
-    onClose: () => void;
-    categories: Option[];
-    suppliers: Option[];
-}) {
-    const [categoryMode, setCategoryMode] = useState<'existing' | 'new'>('existing');
-    const [supplierMode, setSupplierMode] = useState<'existing' | 'new'>('existing');
-
-    const form = useForm<{
-        name: string;
-        sku: string;
-        stockcode: string;
-        category_id: string;
-        new_category_name: string;
-        supplier_id: string;
-        new_supplier_name: string;
-        new_supplier_contact_person: string;
-        new_supplier_contact_number: string;
-        price: string;
-        item_cost: string;
-        quantity: string;
-        reorder_level: string;
-        description: string;
-        image: File | null;
-    }>({
-        name: '',
-        sku: '',
-        stockcode: '',
-        category_id: '',
-        new_category_name: '',
-        supplier_id: '',
-        new_supplier_name: '',
-        new_supplier_contact_person: '',
-        new_supplier_contact_number: '',
-        price: '',
-        item_cost: '',
-        quantity: '0',
-        reorder_level: '10',
-        description: '',
-        image: null,
-    });
-
-    // Switching modes clears the other mode's fields so only one is ever sent
-    function switchCategoryMode(mode: 'existing' | 'new') {
-        setCategoryMode(mode);
-        form.clearErrors('category_id', 'new_category_name');
-        form.setData((data) => ({ ...data, category_id: '', new_category_name: '' }));
-    }
-
-    function switchSupplierMode(mode: 'existing' | 'new') {
-        setSupplierMode(mode);
-        form.clearErrors(
-            'supplier_id',
-            'new_supplier_name',
-            'new_supplier_contact_person',
-            'new_supplier_contact_number',
-        );
-        form.setData((data) => ({
-            ...data,
-            supplier_id: '',
-            new_supplier_name: '',
-            new_supplier_contact_person: '',
-            new_supplier_contact_number: '',
-        }));
-    }
-
-    function submit(e: FormEvent) {
-        e.preventDefault();
-
-        form.post(store.url(), {
-            forceFormData: true, // needed for the image upload
-            preserveScroll: true,
-            onSuccess: () => {
-                toast.success('Item added to inventory.');
-                form.reset();
-                setCategoryMode('existing');
-                setSupplierMode('existing');
-                onClose();
-            },
-            onError: (errors) =>
-                toast.error(
-                    Object.values(errors)[0] ?? 'Could not add item. Check the form.',
-                ),
-        });
-    }
-
-    return (
-        <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-            <DialogContent className="max-h-[90vh] overflow-y-auto dark:border-white/5 dark:bg-[#0d1a30]">
-                <form onSubmit={submit} className="grid gap-4">
-                    <DialogHeader>
-                        <DialogTitle>Add Item</DialogTitle>
-                        <DialogDescription>
-                            Creates the product (and category or supplier, if new) and adds
-                            it to inventory with its starting stock.
-                        </DialogDescription>
-                    </DialogHeader>
-
-                    <div className="grid grid-cols-2 gap-3">
-                        <div className="grid gap-1.5">
-                            <Label htmlFor="name">Name</Label>
-                            <Input
-                                id="name"
-                                value={form.data.name}
-                                onChange={(e) => form.setData('name', e.target.value)}
-                                className={darkInput}
-                                autoFocus
-                            />
-                            <FieldError message={form.errors.name} />
-                        </div>
-                        <div className="grid gap-1.5">
-                            <Label htmlFor="sku">SKU</Label>
-                            <Input
-                                id="sku"
-                                value={form.data.sku}
-                                onChange={(e) => form.setData('sku', e.target.value)}
-                                className={darkInput}
-                            />
-                            <FieldError message={form.errors.sku} />
-                        </div>
-                    </div>
-
-                    {/* Category: existing reference or create new */}
-                    <div className="grid gap-2 rounded-lg border border-border p-3 dark:border-white/5">
-                        <div className="flex items-center justify-between">
-                            <Label>Category</Label>
-                            <ModeToggle mode={categoryMode} onChange={switchCategoryMode} />
-                        </div>
-
-                        {categoryMode === 'existing' ? (
-                            <>
-                                <select
-                                    id="category_id"
-                                    className={selectClass}
-                                    value={form.data.category_id}
-                                    onChange={(e) =>
-                                        form.setData('category_id', e.target.value)
-                                    }
-                                >
-                                    <option value="">Select category</option>
-                                    {categories.map((c) => (
-                                        <option key={c.id} value={c.id}>
-                                            {c.name}
-                                        </option>
-                                    ))}
-                                </select>
-                                <FieldError message={form.errors.category_id} />
-                            </>
-                        ) : (
-                            <div className="grid gap-1.5">
-                                <Input
-                                    placeholder="New category name"
-                                    value={form.data.new_category_name}
-                                    onChange={(e) =>
-                                        form.setData('new_category_name', e.target.value)
-                                    }
-                                    className={darkInput}
-                                />
-                                <FieldError
-                                    message={
-                                        form.errors.new_category_name ??
-                                        form.errors.category_id
-                                    }
-                                />
-                            </div>
-                        )}
-                    </div>
-
-                    {/* Supplier: existing reference or create new */}
-                    <div className="grid gap-2 rounded-lg border border-border p-3 dark:border-white/5">
-                        <div className="flex items-center justify-between">
-                            <Label>Supplier (optional)</Label>
-                            <ModeToggle mode={supplierMode} onChange={switchSupplierMode} />
-                        </div>
-
-                        {supplierMode === 'existing' ? (
-                            <>
-                                <select
-                                    id="new_supplier_id"
-                                    className={selectClass}
-                                    value={form.data.supplier_id}
-                                    onChange={(e) =>
-                                        form.setData('supplier_id', e.target.value)
-                                    }
-                                >
-                                    <option value="">No supplier</option>
-                                    {suppliers.map((s) => (
-                                        <option key={s.id} value={s.id}>
-                                            {s.name}
-                                        </option>
-                                    ))}
-                                </select>
-                                <FieldError message={form.errors.supplier_id} />
-                            </>
-                        ) : (
-                            <>
-                                <div className="grid gap-1.5">
-                                    <Input
-                                        placeholder="Supplier name"
-                                        value={form.data.new_supplier_name}
-                                        onChange={(e) =>
-                                            form.setData('new_supplier_name', e.target.value)
-                                        }
-                                        className={darkInput}
-                                    />
-                                    <FieldError message={form.errors.new_supplier_name} />
-                                </div>
-                                <div className="grid grid-cols-2 gap-3">
-                                    <div className="grid gap-1.5">
-                                        <Input
-                                            placeholder="Contact person"
-                                            value={form.data.new_supplier_contact_person}
-                                            onChange={(e) =>
-                                                form.setData(
-                                                    'new_supplier_contact_person',
-                                                    e.target.value,
-                                                )
-                                            }
-                                            className={darkInput}
-                                        />
-                                        <FieldError
-                                            message={form.errors.new_supplier_contact_person}
-                                        />
-                                    </div>
-                                    <div className="grid gap-1.5">
-                                        <Input
-                                            placeholder="Contact number"
-                                            value={form.data.new_supplier_contact_number}
-                                            onChange={(e) =>
-                                                form.setData(
-                                                    'new_supplier_contact_number',
-                                                    e.target.value,
-                                                )
-                                            }
-                                            className={darkInput}
-                                        />
-                                        <FieldError
-                                            message={form.errors.new_supplier_contact_number}
-                                        />
-                                    </div>
-                                </div>
-                            </>
-                        )}
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-3">
-                        <div className="grid gap-1.5">
-                            <Label htmlFor="price">Selling price</Label>
-                            <Input
-                                id="price"
-                                type="number"
-                                step="0.01"
-                                min={0}
-                                value={form.data.price}
-                                onChange={(e) => form.setData('price', e.target.value)}
-                                className={darkInput}
-                            />
-                            <FieldError message={form.errors.price} />
-                        </div>
-                        <div className="grid gap-1.5">
-                            <Label htmlFor="item_cost">Unit cost</Label>
-                            <Input
-                                id="item_cost"
-                                type="number"
-                                step="0.01"
-                                min={0}
-                                value={form.data.item_cost}
-                                onChange={(e) =>
-                                    form.setData('item_cost', e.target.value)
-                                }
-                                className={darkInput}
-                            />
-                            <FieldError message={form.errors.item_cost} />
-                        </div>
-                    </div>
-
-                    <div className="grid grid-cols-3 gap-3">
-                        <div className="grid gap-1.5">
-                            <Label htmlFor="new_quantity">Quantity</Label>
-                            <Input
-                                id="new_quantity"
-                                type="number"
-                                min={0}
-                                value={form.data.quantity}
-                                onChange={(e) =>
-                                    form.setData('quantity', e.target.value)
-                                }
-                                className={darkInput}
-                            />
-                            <FieldError message={form.errors.quantity} />
-                        </div>
-                        <div className="grid gap-1.5">
-                            <Label htmlFor="reorder_level">Reorder level</Label>
-                            <Input
-                                id="reorder_level"
-                                type="number"
-                                min={0}
-                                value={form.data.reorder_level}
-                                onChange={(e) =>
-                                    form.setData('reorder_level', e.target.value)
-                                }
-                                className={darkInput}
-                            />
-                            <FieldError message={form.errors.reorder_level} />
-                        </div>
-                        <div className="grid gap-1.5">
-                            <Label htmlFor="stockcode">Stock code</Label>
-                            <Input
-                                id="stockcode"
-                                placeholder="Optional"
-                                value={form.data.stockcode}
-                                onChange={(e) =>
-                                    form.setData('stockcode', e.target.value)
-                                }
-                                className={darkInput}
-                            />
-                            <FieldError message={form.errors.stockcode} />
-                        </div>
-                    </div>
-
-                    <div className="grid gap-1.5">
-                        <Label htmlFor="description">Description (optional)</Label>
-                        <Input
-                            id="description"
-                            value={form.data.description}
-                            onChange={(e) =>
-                                form.setData('description', e.target.value)
-                            }
-                            className={darkInput}
-                        />
-                        <FieldError message={form.errors.description} />
-                    </div>
-
-                    <div className="grid gap-1.5">
-                        <Label htmlFor="image">Image (optional)</Label>
-                        <Input
-                            id="image"
-                            type="file"
-                            accept="image/*"
-                            onChange={(e) =>
-                                form.setData('image', e.target.files?.[0] ?? null)
-                            }
-                            className={darkInput}
-                        />
-                        <FieldError message={form.errors.image} />
-                    </div>
-
-                    <DialogFooter>
-                        <Button type="button" variant="outline" onClick={onClose}>
-                            Cancel
-                        </Button>
-                        <Button
-                            type="submit"
-                            className={primaryBtn}
-                            disabled={form.processing}
-                        >
-                            {form.processing ? 'Saving...' : 'Add Item'}
-                        </Button>
-                    </DialogFooter>
-                </form>
-            </DialogContent>
-        </Dialog>
-    );
-}
-
-/* ------------------------------ Page ------------------------------ */
-
-export default function Inventory({
+// Inventory page
+export default function InventoryIndex({
     inventories,
     summary,
     filters,
     categories,
     suppliers,
-}: Props) {
+}: InventoryPageProps) {
+    // Filters live on the server (search, category, status); they reload the page data
     const [search, setSearch] = useState(filters.search ?? '');
     const [status, setStatus] = useState(filters.status ?? '');
     const [categoryId, setCategoryId] = useState(filters.category_id ?? '');
-    const [restocking, setRestocking] = useState<InventoryItem | null>(null);
-    const [adding, setAdding] = useState(false);
 
-    // Debounced filtering (skips the first render)
+    // Sorting only reorders the rows on the current page
+    const [sort, setSort] = useState<SortState>(null);
+
+    // Open dialogs (stored as ids so they always show the latest data)
+    const [addOpen, setAddOpen] = useState(false);
+    const [detailsId, setDetailsId] = useState<InventoryItem['id'] | null>(null);
+    const [restockId, setRestockId] = useState<InventoryItem['id'] | null>(null);
+
+    const items = inventories.data;
+    const pageLinks = inventories.meta.links;
+    const detailsItem = items.find((i) => i.id === detailsId) ?? null;
+    const restockItem = items.find((i) => i.id === restockId) ?? null;
+    const hasFilters = Boolean(search || status || categoryId);
+
+    // Reload with the chosen filters (waits 300ms after typing, skips the first render)
     const firstRender = useRef(true);
 
     useEffect(() => {
@@ -734,8 +178,43 @@ export default function Inventory({
         return () => clearTimeout(timer);
     }, [search, status, categoryId]);
 
-    const rows = inventories.data;
-    const pageLinks = inventories.meta.links;
+    // Rows of the current page after sorting
+    const rows = useMemo(() => {
+        const sorted = [...items];
+
+        if (sort) {
+            sorted.sort((a, b) => {
+                const av = sortValue(a, sort.key);
+                const bv = sortValue(b, sort.key);
+                const result =
+                    typeof av === 'number' && typeof bv === 'number'
+                        ? av - bv
+                        : String(av).localeCompare(String(bv));
+
+                return sort.dir === 'asc' ? result : -result;
+            });
+        }
+
+        return sorted;
+    }, [items, sort]);
+
+    // Sort by a column (click again to reverse)
+    function toggleSort(key: SortKey) {
+        setSort((current) =>
+            current?.key === key
+                ? { key, dir: current.dir === 'asc' ? 'desc' : 'asc' }
+                : { key, dir: 'asc' },
+        );
+    }
+
+    // Button styles
+    const actionButtonClass =
+        'bg-blue-100 text-blue-700 hover:bg-blue-200 dark:bg-[#0b4fff] dark:text-white dark:hover:bg-[#2f6bff]';
+
+    const searchClass =
+        'rounded-full pl-9 dark:border-transparent dark:bg-[#0b162b]';
+
+    const linkButtonClass = 'font-semibold underline underline-offset-2';
 
     return (
         <>
@@ -743,59 +222,104 @@ export default function Inventory({
 
             <div className="flex flex-col gap-6 p-4">
                 {/* Page heading */}
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                        <h1 className="text-3xl font-extrabold tracking-tight">
-                            Inventory
-                        </h1>
-                        <p className="mt-1 text-sm text-muted-foreground">
-                            Manage your items and supplies
-                        </p>
-                    </div>
-                    <Button
-                        type="button"
-                        className={`rounded-full ${primaryBtn}`}
-                        onClick={() => setAdding(true)}
-                    >
-                        <Plus className="h-4 w-4" />
-                        Add Item
-                    </Button>
+                <div>
+                    <h1 className="text-3xl font-extrabold tracking-tight">
+                        Inventory
+                    </h1>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                        Manage your items and supplies
+                    </p>
                 </div>
 
+                {/* Stock alert banner (counts come from the backend summary) */}
+                {summary.low_stock > 0 && (
+                    <div
+                        role="alert"
+                        className="flex items-start gap-3 rounded-xl border border-yellow-300 bg-yellow-50 p-4 text-sm text-yellow-900 dark:border-yellow-500/30 dark:bg-yellow-500/10 dark:text-yellow-200"
+                    >
+                        <Bell className="mt-0.5 h-4 w-4 shrink-0" />
+                        <div>
+                            <p className="font-semibold">Stock alert</p>
+                            <p>
+                                {summary.low_stock}{' '}
+                                {summary.low_stock === 1 ? 'item is' : 'items are'}{' '}
+                                low or out of stock.{' '}
+                                <button
+                                    type="button"
+                                    className={linkButtonClass}
+                                    onClick={() => setStatus('low_stock')}
+                                >
+                                    View low stock
+                                </button>
+                                {' · '}
+                                <button
+                                    type="button"
+                                    className={linkButtonClass}
+                                    onClick={() => setStatus('out_of_stock')}
+                                >
+                                    View out of stock
+                                </button>
+                            </p>
+                        </div>
+                    </div>
+                )}
+
                 {/* Summary cards */}
-                <div className="grid gap-4 md:grid-cols-3">
-                    <SummaryCard
-                        icon={<Wallet className="h-5 w-5" />}
+                <div className="grid gap-4 sm:grid-cols-3">
+                    <StatCard
+                        icon={<span className="text-xl font-bold">₱</span>}
+                        tileClassName="bg-green-100 text-green-700 dark:bg-green-600 dark:text-white"
                         label="Total Inventory Value"
                         value={peso.format(summary.total_value)}
+                        caption="Quantity × cost, all items"
                     />
-                    <SummaryCard
-                        icon={<Boxes className="h-5 w-5" />}
+                    <StatCard
+                        icon={<Package className="h-5 w-5" />}
+                        tileClassName="bg-red-100 text-red-700 dark:bg-red-600 dark:text-white"
                         label="Total Supplies"
-                        value={`${summary.total_supplies.toLocaleString()} Items`}
+                        value={`${summary.total_supplies.toLocaleString('en-PH')} ${summary.total_supplies === 1 ? 'Unit' : 'Units'}`}
+                        caption="In stock across all items"
                     />
-                    <SummaryCard
+                    <StatCard
                         icon={<TrendingDown className="h-5 w-5" />}
+                        tileClassName="bg-yellow-100 text-yellow-700 dark:bg-yellow-400 dark:text-slate-900"
                         label="Low Stock Total"
-                        value={`${summary.low_stock.toLocaleString()} Items`}
+                        value={`${summary.low_stock.toLocaleString('en-PH')} ${summary.low_stock === 1 ? 'Item' : 'Items'}`}
+                        caption="Low or out of stock"
+                        captionClassName="text-blue-600 dark:text-red-500"
                     />
                 </div>
 
                 {/* Items table */}
                 <div className="overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-sm dark:border-white/5 dark:bg-[#0d1a30]">
+                    {/* Table toolbar: title, filters, add item */}
                     <div className="flex flex-wrap items-center justify-between gap-3 p-4 dark:bg-[#111d35]">
                         <div>
                             <h2 className="text-sm font-semibold">All Items</h2>
                             <p className="text-xs text-muted-foreground">
-                                {inventories.meta.total} Items
+                                {inventories.meta.total}{' '}
+                                {hasFilters ? 'Items Found' : 'Item Total'}
                             </p>
                         </div>
 
                         <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+                            {/* Search box */}
+                            <div className="relative min-w-0 flex-1 sm:w-64 sm:flex-none">
+                                <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                                <Input
+                                    value={search}
+                                    onChange={(e) => setSearch(e.target.value)}
+                                    placeholder="Search products, SKU..."
+                                    className={searchClass}
+                                />
+                            </div>
+
+                            {/* Category and status filters */}
                             <select
-                                className={`${selectClass} sm:w-40`}
+                                className={selectClass}
                                 value={categoryId}
                                 onChange={(e) => setCategoryId(e.target.value)}
+                                aria-label="Filter by category"
                             >
                                 <option value="">All categories</option>
                                 {categories.map((c) => (
@@ -804,113 +328,141 @@ export default function Inventory({
                                     </option>
                                 ))}
                             </select>
-
                             <select
-                                className={`${selectClass} sm:w-36`}
+                                className={selectClass}
                                 value={status}
                                 onChange={(e) => setStatus(e.target.value)}
+                                aria-label="Filter by status"
                             >
                                 <option value="">All status</option>
-                                <option value="in_stock">In Stock</option>
-                                <option value="low_stock">Low Stock</option>
-                                <option value="out_of_stock">Out of Stock</option>
+                                <option value="in_stock">In stock</option>
+                                <option value="low_stock">Low stock</option>
+                                <option value="out_of_stock">Out of stock</option>
                             </select>
 
-                            <div className="relative w-full min-w-0 sm:w-64">
-                                <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                                <Input
-                                    value={search}
-                                    onChange={(e) => setSearch(e.target.value)}
-                                    placeholder="Search products, SKU..."
-                                    className={`rounded-full pl-9 ${darkInput}`}
-                                />
-                            </div>
+                            {/* Open the Add Item dialog */}
+                            <Button
+                                type="button"
+                                className="rounded-full bg-blue-600 text-white hover:bg-blue-700 dark:bg-[#0b4fff] dark:hover:bg-[#2f6bff]"
+                                onClick={() => setAddOpen(true)}
+                            >
+                                <Plus className="h-4 w-4" />
+                                Add Item
+                            </Button>
                         </div>
                     </div>
 
                     <div className="overflow-x-auto">
-                        <table className="w-full text-sm">
-                            <thead className="text-left text-xs text-muted-foreground dark:text-slate-300">
-                                <tr>
-                                    <th className="px-4 py-3 font-medium">SKU</th>
-                                    <th className="px-4 py-3 font-medium">Name</th>
-                                    <th className="px-4 py-3 font-medium">Image</th>
-                                    <th className="px-4 py-3 font-medium">Category</th>
-                                    <th className="px-4 py-3 font-medium">Qty</th>
-                                    <th className="px-4 py-3 font-medium">Date Added</th>
-                                    <th className="px-4 py-3 font-medium">Status</th>
-                                    <th className="px-4 py-3 text-right font-medium">
-                                        Actions
-                                    </th>
+                        <table className="w-full min-w-[800px] text-left text-sm">
+                            {/* Column headers */}
+                            <thead>
+                                <tr className="bg-muted/50 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase dark:bg-[#0d1a30] dark:text-slate-300">
+                                    <SortableTh label="SKU" sortKey="sku" sort={sort} onSort={toggleSort} />
+                                    <SortableTh label="Name" sortKey="name" sort={sort} onSort={toggleSort} />
+                                    <th className="px-3 py-3">Img</th>
+                                    <SortableTh label="Ctgry" sortKey="category" sort={sort} onSort={toggleSort} />
+                                    <SortableTh label="Qty" sortKey="quantity" sort={sort} onSort={toggleSort} />
+                                    <SortableTh label="Date" sortKey="date_added" sort={sort} onSort={toggleSort} />
+                                    <SortableTh label="Status" sortKey="status" sort={sort} onSort={toggleSort} />
+                                    <th className="px-3 py-3 text-right">Actions</th>
                                 </tr>
                             </thead>
                             <tbody>
+                                {/* Empty table message */}
                                 {rows.length === 0 && (
                                     <tr>
                                         <td
                                             colSpan={8}
                                             className="px-4 py-10 text-center text-muted-foreground"
                                         >
-                                            No inventory items found.
+                                            {hasFilters
+                                                ? 'No items found.'
+                                                : 'No items yet. Click "Add Item" to create one.'}
                                         </td>
                                     </tr>
                                 )}
 
-                                {rows.map((item) => (
-                                    <tr
-                                        key={item.id}
-                                        className="border-t border-border dark:border-white/5"
-                                    >
-                                        <td className="px-4 py-3 font-mono text-xs">
-                                            {item.sku}
-                                        </td>
-                                        <td className="px-4 py-3 font-medium">
-                                            {item.name}
-                                        </td>
-                                        <td className="px-4 py-3">
-                                            {item.image_path ? (
-                                                <img
-                                                    src={`/storage/${item.image_path}`}
-                                                    alt={item.name}
-                                                    className="h-9 w-9 rounded-md border border-border bg-white object-cover dark:border-transparent"
-                                                />
-                                            ) : (
-                                                <div className="flex h-9 w-9 items-center justify-center rounded-md border border-border bg-muted text-muted-foreground dark:border-transparent dark:bg-white dark:text-slate-600">
-                                                    <Package className="h-4 w-4" />
+                                {/* Item rows */}
+                                {rows.map((item) => {
+                                    const badge = statusStyles[item.stock_status];
+
+                                    return (
+                                        <tr
+                                            key={item.id}
+                                            className="border-t border-border dark:border-white/5"
+                                        >
+                                            {/* SKU and name */}
+                                            <td className="px-3 py-3 font-semibold text-blue-700 dark:text-white">
+                                                {item.sku}
+                                            </td>
+                                            <td className="px-3 py-3 font-medium">
+                                                {item.name}
+                                            </td>
+                                            {/* Image (or placeholder icon) */}
+                                            <td className="px-3 py-3">
+                                                {item.image_path ? (
+                                                    <img
+                                                        src={`/storage/${item.image_path}`}
+                                                        alt={item.name}
+                                                        className="h-10 w-10 rounded-md border border-border bg-white object-cover dark:border-transparent"
+                                                    />
+                                                ) : (
+                                                    <div className="flex h-10 w-10 items-center justify-center rounded-md border border-border bg-muted text-muted-foreground dark:border-transparent dark:bg-white dark:text-slate-600">
+                                                        <Package className="h-5 w-5" />
+                                                    </div>
+                                                )}
+                                            </td>
+                                            {/* Category, quantity, date */}
+                                            <td className="px-3 py-3">
+                                                {item.category ?? '-'}
+                                            </td>
+                                            <td className="px-3 py-3 font-semibold">
+                                                {item.quantity}
+                                            </td>
+                                            <td className="px-3 py-3 text-xs text-muted-foreground dark:text-slate-300">
+                                                {item.date_added ?? '-'}
+                                            </td>
+                                            {/* Status badge */}
+                                            <td className="px-3 py-3">
+                                                <span
+                                                    className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-medium whitespace-nowrap ${badge.className}`}
+                                                >
+                                                    {badge.label}
+                                                </span>
+                                            </td>
+                                            {/* Row buttons: details, restock */}
+                                            <td className="px-3 py-3">
+                                                <div className="flex items-center justify-end gap-2">
+                                                    <Button
+                                                        type="button"
+                                                        variant="ghost"
+                                                        size="icon"
+                                                        aria-label={`Details for ${item.name}`}
+                                                        title="Details"
+                                                        onClick={() => setDetailsId(item.id)}
+                                                    >
+                                                        <Info className="h-4 w-4" />
+                                                    </Button>
+                                                    <Button
+                                                        type="button"
+                                                        size="icon"
+                                                        className={actionButtonClass}
+                                                        aria-label={`Restock ${item.name}`}
+                                                        title="Restock"
+                                                        onClick={() => setRestockId(item.id)}
+                                                    >
+                                                        <Truck className="h-4 w-4" />
+                                                    </Button>
                                                 </div>
-                                            )}
-                                        </td>
-                                        <td className="px-4 py-3 text-muted-foreground dark:text-slate-300">
-                                            {item.category ?? '-'}
-                                        </td>
-                                        <td className="px-4 py-3 font-semibold">
-                                            {item.quantity}
-                                        </td>
-                                        <td className="px-4 py-3 text-muted-foreground dark:text-slate-300">
-                                            {item.date_added ?? '-'}
-                                        </td>
-                                        <td className="px-4 py-3">
-                                            <StatusBadge status={item.stock_status} />
-                                        </td>
-                                        <td className="px-4 py-3 text-right">
-                                            <Button
-                                                type="button"
-                                                size="icon"
-                                                className="h-7 w-7 bg-blue-100 text-blue-700 hover:bg-blue-200 dark:bg-[#0b4fff] dark:text-white dark:hover:bg-[#2f6bff]"
-                                                aria-label={`Restock ${item.name}`}
-                                                title="Restock"
-                                                onClick={() => setRestocking(item)}
-                                            >
-                                                <Truck className="h-3.5 w-3.5" />
-                                            </Button>
-                                        </td>
-                                    </tr>
-                                ))}
+                                            </td>
+                                        </tr>
+                                    );
+                                })}
                             </tbody>
                         </table>
                     </div>
 
-                    {/* Pagination */}
+                    {/* Pagination (the backend sends 15 items per page) */}
                     {pageLinks.length > 3 && (
                         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border p-4 dark:border-white/5">
                             <p className="text-xs text-muted-foreground">
@@ -950,22 +502,28 @@ export default function Inventory({
                 </div>
             </div>
 
-            <AddItemDialog
-                open={adding}
-                onClose={() => setAdding(false)}
+            {/* Dialogs: add, details, restock */}
+            <AddItemModal
+                open={addOpen}
+                onOpenChange={setAddOpen}
                 categories={categories}
                 suppliers={suppliers}
             />
 
-            <RestockDialog
-                item={restocking}
+            <ItemDetailsModal
+                item={detailsItem}
+                onClose={() => setDetailsId(null)}
+            />
+
+            <RestockModal
+                item={restockItem}
                 suppliers={suppliers}
-                onClose={() => setRestocking(null)}
+                onClose={() => setRestockId(null)}
             />
         </>
     );
 }
 
-Inventory.layout = {
+InventoryIndex.layout = {
     breadcrumbs: [{ title: 'Inventory', href: index() }],
 };

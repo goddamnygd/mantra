@@ -5,6 +5,7 @@ namespace App\Models;
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Attribute;
 use Database\Factories\UserFactory;
+use App\Enums\Permission;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -30,7 +31,9 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['name', 'email', 'password', 'first_name', 'last_name', 'company_name', 'company_address', 'contact_number', 'avatar'])]
+#[Fillable(['name', 'email', 'password', 'first_name', 'last_name', 'company_name', 'company_address', 'contact_number',
+    'role_id', 'tenant_id', 'is_active', 'is_deleted',
+    'date_added', 'date_updated', 'added_by', 'updated_by',])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
 class User extends Authenticatable implements PasskeyUser
 {
@@ -83,6 +86,13 @@ class User extends Authenticatable implements PasskeyUser
             'employee' => $this->isEmployee(),
             default => false,
         };
+    }
+
+    // inside the User class, next to hasAccessToRole()
+
+    public function hasPermission(Permission $permission): bool
+    {
+        return $this->role?->hasPermission($permission) ?? false;
     }
     /** @return HasMany<Inventory, $this> */
     public function inventories(): HasMany

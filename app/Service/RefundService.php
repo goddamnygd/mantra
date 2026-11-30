@@ -3,7 +3,7 @@
 
 namespace App\Service;
 
-use App\Models\Product;
+use App\Models\Inventory;
 use App\Models\Refund;
 use App\Models\Transaction;
 use DomainException;
@@ -20,9 +20,12 @@ class RefundService
                 throw new DomainException('This transaction has already been refunded.');
             }
 
+            // Put the refunded items back into inventory
             foreach ($locked->sales as $sale) {
-                // change 'stock' to your products column name
-                Product::whereKey($sale->product_id)->increment('stock', $sale->quantity);
+                Inventory::where('product_id', $sale->product_id)
+                    ->orderByDesc('id')
+                    ->limit(1)
+                    ->increment('quantity', $sale->quantity);
             }
 
             $refund = $locked->refund()->create([
